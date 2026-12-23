@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculadora de Notas Trimestrales</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Estilos personalizados para barras de desplazamiento y transiciones suaves */
+        body {
+            background-color: #f8fafc;
+            color: #1e293b;
+        }
+        /* Ocultar flechas en inputs numéricos para un aspecto más limpio */
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+        .fade-in {
+            animation: fadeIn 0.3s ease-in-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="font-sans antialiased min-h-screen flex flex-col">
+
+    <!-- Notificación Toast (en lugar de alert) -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Modal de Confirmación Personalizado -->
+    <div id="confirm-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 fade-in">
+            <div class="flex items-center gap-3 text-rose-600 mb-3">
+                <div class="p-2 bg-rose-100 rounded-xl">
+                    <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+                </div>
+                <h3 id="confirm-title" class="text-lg font-bold text-slate-800">Confirmar acción</h3>
+            </div>
+            <p id="confirm-message" class="text-slate-600 text-sm mb-6 leading-relaxed">
+                ¿Estás seguro de que deseas realizar esta acción?
+            </p>
+            <div class="flex justify-end gap-3">
+                <button id="confirm-cancel" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 transition-colors">
+                    Cancelar
+                </button>
+                <button id="confirm-ok" class="px-4 py-2 rounded-xl text-sm font-medium bg-rose-600 text-white hover:bg-rose-700 shadow-sm transition-colors">
+                    Sí, continuar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Configuración (Escala y Pesos) -->
+    <div id="settings-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 fade-in">
+            <div class="flex items-center justify-between mb-5 pb-3 border-b border-slate-100">
+                <div class="flex items-center gap-2.5">
+                    <div class="p-2 bg-indigo-100 text-indigo-600 rounded-xl">
+                        <i data-lucide="sliders" class="w-5 h-5"></i>
+                    </div>
+                    <h3 class="text-lg font-bold text-slate-800">Configuración de Calificación</h3>
+                </div>
+                <button id="close-settings" class="p-1.5 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg transition-colors">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="space-y-5">
+                <!-- Escala de calificación -->
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-2">Escala de calificación máxima</label>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button type="button" data-scale="10" class="scale-btn py-2.5 px-3 rounded-xl border text-sm font-semibold transition-all">Sobre 10</button>
+                        <button type="button" data-scale="20" class="scale-btn py-2.5 px-3 rounded-xl border text-sm font-semibold transition-all">Sobre 20</button>
+                        <button type="button" data-scale="100" class="scale-btn py-2.5 px-3 rounded-xl border text-sm font-semibold transition-all">Sobre 100</button>
+                    </div>
+                </div>
+
+                <!-- Modo de cálculo -->
+                <div>
+                    <label class="block text-sm font-semibold text-slate-700 mb-2">Porcentaje por Trimestre</label>
+                    <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+                        <div class="flex items-center justify-between gap-4">
+                            <span class="text-sm text-slate-600 font-medium">Tareas / Aportes (%)</span>
+                            <input id="setting-weight-tasks" type="number" min="0" max="100" class="w-20 px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-center font-semibold text-slate-800 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+                        </div>
+                        <div class="flex items-center justify-between gap-4">
+                            <span class="text-sm text-slate-600 font-medium">Examen Trimestral (%)</span>
+                            <input id="setting-weight-exam" type="number" min="0" max="100" class="w-20 px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-center font-semibold text-slate-800 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+                        </div>
+                        <div class="pt-2 border-t border-slate-200 flex items-center justify-between">
+                            <button type="button" id="preset-70-30" class="text-xs font-medium text-indigo-600 hover:underline">70% / 30% (Estándar)</button>
+                            <button type="button" id="preset-50-50" class="text-xs font-medium text-indigo-600 hover:underline">50% / 50% (Simple)</button>
+                            <span id="weight-sum-badge" class="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">Total: 100%</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Notas mínimas -->
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label for="setting-min-pass" class="block text-xs font-semibold text-slate-700 mb-1.5">Nota mínima Aprobado</label>
+                        <input id="setting-min-pass" type="number" step="0.1" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm font-semibold text-slate-800 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+                    </div>
+                    <div>
+                        <label for="setting-min-sup" class="block text-xs font-semibold text-slate-700 mb-1.5">Nota mínima Supletorio</label>
+                        <input id="setting-min-sup" type="number" step="0.1" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm font-semibold text-slate-800 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-6 flex justify-end gap-3">
+                <button id="save-settings" class="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl shadow-sm transition-colors">
+                    Guardar Configuración
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Header / Barra de navegación superior -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-blue-500 flex items-center justify-center text-white shadow-sm">
+                    <i data-lucide="graduation-cap" class="w-6 h-6"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-bold text-slate-900 leading-tight">Mis Notas</h1>
+                    <p class="text-xs text-slate-500 hidden sm:block">Calculadora de 3 Trimestres y Exámenes</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 sm:gap-3">
+                <button id="btn-open-settings" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-sm font-medium transition-colors">
+                    <i data-lucide="sliders" class="w-4 h-4"></i>
+                    <span class="hidden md:inline">Escala y Pesos</span>
+                    <span id="header-scale-badge" class="text-xs font-bold bg-white px-1.5 py-0.5 rounded-md shadow-xs text-indigo-600">/10</span>
+                </button>
+                <button id="btn-clear-grades" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-600 text-sm font-medium transition-colors" title="Limpiar todas las notas">
+                    <i data-lucide="eraser" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">Limpiar notas</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Contenido Principal -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- Panel de Resumen General (Dashboard Superior) -->
+        <section aria-label="Resumen General">
+            <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
+                
+                <!-- Tarjeta Promedio Final General (Destacada) -->
+                <div id="card-final-general" class="col-span-2 lg:col-span-1 bg-gradient-to-br from-indigo-600 to-blue-600 rounded-2xl p-4 sm:p-5 text-white shadow-md flex flex-col justify-between relative overflow-hidden">
+                    <div class="absolute -right-4 -top-4 w-24 h-24 bg-white/10 rounded-full blur-xl pointer-events-none"></div>
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-indigo-100">Promedio Final</span>
+                        <i data-lucide="award" class="w-5 h-5 text-indigo-200"></i>
+                    </div>
+                    <div class="my-2">
+                        <div class="flex items-baseline gap-1.5">
+                            <span id="dash-final-avg" class="text-3xl sm:text-4xl font-extrabold tracking-tight">0.00</span>
+                            <span class="text-sm text-indigo-200 font-medium dash-scale-label">/10</span>
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span id="dash-general-status" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-white/20 text-white">
+                            Sin datos
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Tarjeta Promedio General de Exámenes -->
+                <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-sm flex flex-col justify-between">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Prom. Exámenes</span>
+                        <div class="p-1.5 bg-amber-50 text-amber-600 rounded-lg">
+                            <i data-lucide="file-text" class="w-4 h-4"></i>
+                        </div>
+                    </div>
+                    <div class="my-2">
+                        <span id="dash-exam-avg" class="text-2xl sm:text-3xl font-bold text-slate-800">0.00</span>
+                        <span class="text-xs text-slate-400 font-medium dash-scale-label">/10</span>
+                    </div>
+                    <div class="w-full bg-slate-100 rounded-full h-1.5">
+                        <div id="bar-exam-avg" class="bg-amber-500 h-1.5 rounded-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <!-- Trimestre 1 -->
+                <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-sm flex flex-col justify-between">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Trimestre 1</span>
+                        <span class="text-[11px] font-bold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-600">T1</span>
+                    </div>
+                    <div class="my-2">
+                        <span id="dash-t1-avg" class="text-2xl sm:text-3xl font-bold text-slate-800">0.00</span>
+                        <span class="text-xs text-slate-400 font-medium dash-scale-label">/10</span>
+                    </div>
+                    <div class="w-full bg-slate-100 rounded-full h-1.5">
+                        <div id="bar-t1-avg" class="bg-indigo-500 h-1.5 rounded-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <!-- Trimestre 2 -->
+                <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-sm flex flex-col justify-between">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Trimestre 2</span>
+                        <span class="text-[11px] font-bold px-1.5 py-0.5 rounded bg-blue-50 text-blue-600">T2</span>
+                    </div>
+                    <div class="my-2">
+                        <span id="dash-t2-avg" class="text-2xl sm:text-3xl font-bold text-slate-800">0.00</span>
+                        <span class="text-xs text-slate-400 font-medium dash-scale-label">/10</span>
+                    </div>
+                    <div class="w-full bg-slate-100 rounded-full h-1.5">
+                        <div id="bar-t2-avg" class="bg-blue-500 h-1.5 rounded-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <!-- Trimestre 3 -->
+                <div class="col-span-2 lg:col-span-1 bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-sm flex flex-col justify-between">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Trimestre 3</span>
+                        <span class="text-[11px] font-bold px-1.5 py-0.5 rounded bg-sky-50 text-sky-600">T3</span>
+                    </div>
+                    <div class="my-2">
+                        <span id="dash-t3-avg" class="text-2xl sm:text-3xl font-bold text-slate-800">0.00</span>
+                        <span class="text-xs text-slate-400 font-medium dash-scale-label">/10</span>
+                    </div>
+                    <div class="w-full bg-slate-100 rounded-full h-1.5">
+                        <div id="bar-t3-avg" class="bg-sky-500 h-1.5 rounded-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- Barra de herramientas: Agregar Materia y Leyenda -->
+        <section class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm">
+            <form id="add-subject-form" class="flex-1 flex gap-2 max-w-md">
+                <div class="relative flex-1">
+                    <i data-lucide="book-open" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                    <input 
+                        id="new-subject-name" 
+                        type="text" 
+                        placeholder="Nombre de la nueva materia..." 
+                        class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all"
+                        required
+                    >
+                </div>
+                <button type="submit" class="inline-flex items-center gap-1.5 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold rounded-xl shadow-sm transition-colors whitespace-nowrap">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                    <span>Agregar</span>
+                </button>
+            </form>
+
+            <div class="flex flex-wrap items-center gap-3 text-xs text-slate-500">
+                <span class="inline-flex items-center gap-1.5">
+                    <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                    Aprobado (≥ <span id="legend-pass">7</span>)
+                </span>
+                <span class="inline-flex items-center gap-1.5">
+                    <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+                    Supletorio (≥ <span id="legend-sup">5</span>)
+                </span>
+                <span class="inline-flex items-center gap-1.5">
+                    <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+                    Reprobado
+                </span>
+                <span class="hidden md:inline text-slate-300">|</span>
+                <span id="legend-weights" class="font-medium text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-lg">
+                    Tareas 70% • Examen 30%
+                </span>
+            </div>
+        </section>
+
+        <!-- Lista de Materias -->
+        <section id="subjects-container" class="space-y-4">
+            <!-- Las tarjetas de materias se renderizan dinámicamente aquí -->
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="mt-auto py-6 text-center text-xs text-slate-400">
+        <p>Los datos se guardan automáticamente en tu navegador • Diseñado para estudiantes</p>
+    </footer>
+
+    <script>
+        /**
+         * ESTADO DE LA APLICACIÓN Y CONFIGURACIÓN POR DEFECTO
+         */
+        const STORAGE_KEY = 'calculadora_notas_trimestrales_v1';
+
+        const defaultState = {
+            config: {
+                scale: 10,          // 10, 20 o 100
+                weightTasks: 70,    // % para tareas/aportes
+                weightExam: 30,     // % para examen
+                minPass: 7,         // Nota mínima para aprobar
+                minSup: 5           // Nota mínima para supletorio
+            },
+            subjects: [
+                {
+                    id: 'sub-1',
+                    name: 'Matemáticas',
+                    t1: { tasks: '8.5', exam: '8.0' },
+                    t2: { tasks: '9.0', exam: '7.5' },
+                    t3: { tasks: '8.0', exam: '8.5' }
+                },
+                {
+                    id: 'sub-2',
+                    name: 'Lengua y Literatura',
+                    t1: { tasks: '9.5', exam: '9.0' },
+                    t2: { tasks: '8.5', exam: '8.0' },
+                    t3: { tasks: '9.0', exam: '9.5' }
+                },
+                {
+                    id: 'sub-3',
+                    name: 'Ciencias Naturales',
+                    t1: { tasks: '7.0', exam: '6.5' },
+                    t2: { tasks: '6.0', exam: '5.5' },
+                    t3: { tasks: '7.5', exam: '6.0' }
+                }
+            ]
+        };
+
+        let appState = loadState();
+        let confirmCallback = null;
+
+        /**
+         * Cargar estado desde localStorage
+         */
+        function loadState() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    if (parsed.config && Array.isArray(parsed.subjects)) {
+                        return parsed;
+                    }
+                }
+            } catch (e) {
+                console.error('Error cargando localStorage:', e);
+            }
+            return JSON.parse(JSON.stringify(defaultState));
+        }
+
+        /**
+         * Guardar estado en localStorage
+         */
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+            } catch (e) {
+                console.error('Error guardando en localStorage:', e);
+            }
+        }
+
+        /**
+         * Mostrar notificación tipo Toast
+         */
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const colors = {
+                info: 'bg-slate-800 text-white',
+                success: 'bg-emerald-600 text-white',
+                error: 'bg-rose-600 text-white',
+                warning: 'bg-amber-600 text-white'
+            };
+
+            toast.className = `${colors[type] || colors.info} px-4 py-2.5 rounded-xl shadow-lg text-sm font-medium flex items-center gap-2 fade-in pointer-events-auto`;
+            toast.innerHTML = `<span>${message}</span>`;
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.style.opacity = '0';
+                toast.style.transform = 'translateY(6px)';
+                toast.style.transition = 'all 0.25s ease';
+                setTimeout(() => toast.remove(), 250);
+            }, 2600);
+        }
+
+        /**
+         * Mostrar modal de confirmación personalizado
+         */
+        function openConfirmModal(title, message, onConfirm) {
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+            confirmCallback = onConfirm;
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeConfirmModal() {
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            confirmCallback = null;
+        }
+
+        /**
+         * Utilidades de Cálculo
+         */
+        function parseGrade(val) {
+            if (val === '' || val === null || val === undefined) return null;
+            const num = parseFloat(val);
+            return isNaN(num) ? null : num;
+        }
+
+        function formatGrade(val) {
+            if (val === null || isNaN(val)) return '--';
+            return Number(val).toFixed(2);
+        }
+
+        function calculateTrimester(termData) {
+            const tasks = parseGrade(termData.tasks);
+            const exam = parseGrade(termData.exam);
+            const wT = appState.config.weightTasks / 100;
+            const wE = appState.config.weightExam / 100;
+
+            if (tasks === null && exam === null) return null;
+            if (tasks !== null && exam === null) return tasks; // Muestra parcial si solo ingresó tareas
+            if (tasks === null && exam !== null) return exam;  // Muestra parcial si solo ingresó examen
+
+            return (tasks * wT) + (exam * wE);
+        }
+
+        function calculateSubjectStats(subject) {
+            const t1 = calculateTrimester(subject.t1);
+            const t2 = calculateTrimester(subject.t2);
+            const t3 = calculateTrimester(subject.t3);
+
+            // Promedio de trimestres ingresados
+            const validTerms = [t1, t2, t3].filter(v => v !== null);
+            const finalAvg = validTerms.length > 0 
+                ? validTerms.reduce((a, b) => a + b, 0) / validTerms.length 
+                : null;
+
+            // Promedio de exámenes ingresados
+            const exams = [
+                parseGrade(subject.t1.exam),
+                parseGrade(subject.t2.exam),
+                parseGrade(subject.t3.exam)
+            ].filter(v => v !== null);
+            const examAvg = exams.length > 0 
+                ? exams.reduce((a, b) => a + b, 0) / exams.length 
+                : null;
+
+            return { t1, t2, t3, finalAvg, examAvg };
+        }
+
+        function getStatusInfo(grade) {
+            if (grade === null) {
+                return {
+                    label: 'Sin datos',
+                    badgeClass: 'bg-slate-100 text-slate-500',
+                    textClass: 'text-slate-400',
+                    borderClass: 'border-slate-200'
+                };
+            }
+            if (grade >= appState.config.minPass) {
+                return {
+                    label: 'Aprobado',
+                    badgeClass: 'bg-emerald-100 text-emerald-700',
+                    textClass: 'text-emerald-600',
+                    borderClass: 'border-emerald-200'
+                };
+            }
+            if (grade >= appState.config.minSup) {
+                return {
+                    label: 'Supletorio',
+                    badgeClass: 'bg-amber-100 text-amber-700',
+                    textClass: 'text-amber-600',
+                    borderClass: 'border-amber-200'
+                };
+            }
+            return {
+                label: 'Reprobado',
+                badgeClass: 'bg-rose-100 text-rose-700',
+                textClass: 'text-rose-600',
+                borderClass: 'border-rose-200'
+            };
+        }
+
+        /**
+         * Actualizar Dashboard Superior
+         */
+        function updateDashboard() {
+            const { scale, weightTasks, weightExam, minPass, minSup } = appState.config;
+
+            // Etiquetas de configuración
+            document.getElementById('header-scale-badge').textContent = `/${scale}`;
+            document.querySelectorAll('.dash-scale-label').forEach(el => el.textContent = `/${scale}`);
+            document.getElementById('legend-pass').textContent = minPass;
+            document.getElementById('legend-sup').textContent = minSup;
+            document.getElementById('legend-weights').textContent = `Tareas ${weightTasks}% • Examen ${weightExam}%`;
+
+            const t1Vals = [], t2Vals = [], t3Vals = [], allExams = [], allFinals = [];
+
+            appState.subjects.forEach(sub => {
+                const stats = calculateSubjectStats(sub);
+                if (stats.t1 !== null) t1Vals.push(stats.t1);
+                if (stats.t2 !== null) t2Vals.push(stats.t2);
+                if (stats.t3 !== null) t3Vals.push(stats.t3);
+                if (stats.finalAvg !== null) allFinals.push(stats.finalAvg);
+
+                [sub.t1.exam, sub.t2.exam, sub.t3.exam].forEach(e => {
+                    const parsed = parseGrade(e);
+                    if (parsed !== null) allExams.push(parsed);
+                });
+            });
+
+            const avg = arr => arr.length > 0 ? arr.reduce((a, b) => a + b, 0) / arr.length : null;
+            const gT1 = avg(t1Vals);
+            const gT2 = avg(t2Vals);
+            const gT3 = avg(t3Vals);
+            const gExam = avg(allExams);
+            const gFinal = avg(allFinals);
+
+            // Actualizar valores numéricos y barras
+            const updateMetric = (idVal, idBar, value) => {
+                document.getElementById(idVal).textContent = value !== null ? value.toFixed(2) : '0.00';
+                if (idBar) {
+                    const pct = value !== null ? Math.min(100, Math.max(0, (value / scale) * 100)) : 0;
+                    document.getElementById(idBar).style.width = `${pct}%`;
+                }
+            };
+
+            updateMetric('dash-t1-avg', 'bar-t1-avg', gT1);
+            updateMetric('dash-t2-avg', 'bar-t2-avg', gT2);
+            updateMetric('dash-t3-avg', 'bar-t3-avg', gT3);
+            updateMetric('dash-exam-avg', 'bar-exam-avg', gExam);
+            updateMetric('dash-final-avg', null, gFinal);
+
+            // Estado general en tarjeta principal
+            const statusInfo = getStatusInfo(gFinal);
+            const statusBadge = document.getElementById('dash-general-status');
+            statusBadge.textContent = statusInfo.label;
+
+            const finalCard = document.getElementById('card-final-general');
+            if (gFinal === null) {
+                finalCard.className = 'col-span-2 lg:col-span-1 bg-gradient-to-br from-indigo-600 to-blue-600 rounded-2xl p-4 sm:p-5 text-white shadow-md flex flex-col justify-between relative overflow-hidden';
+            } else if (gFinal >= minPass) {
+                finalCard.className = 'col-span-2 lg:col-span-1 bg-gradient-to-br from-emerald-600 to-teal-600 rounded-2xl p-4 sm:p-5 text-white shadow-md flex flex-col justify-between relative overflow-hidden';
+            } else if (gFinal >= minSup) {
+                finalCard.className = 'col-span-2 lg:col-span-1 bg-gradient-to-br from-amber-500 to-orange-500 rounded-2xl p-4 sm:p-5 text-white shadow-md flex flex-col justify-between relative overflow-hidden';
+            } else {
+                finalCard.className = 'col-span-2 lg:col-span-1 bg-gradient-to-br from-rose-600 to-red-600 rounded-2xl p-4 sm:p-5 text-white shadow-md flex flex-col justify-between relative overflow-hidden';
+            }
+        }
+
+        /**
+         * Actualizar solo los resultados calculados de una tarjeta de materia (para no perder el foco al escribir)
+         */
+        function updateSubjectCardOutputs(subjectId) {
+            const sub = appState.subjects.find(s => s.id === subjectId);
+            if (!sub) return;
+            const stats = calculateSubjectStats(sub);
+            const status = getStatusInfo(stats.finalAvg);
+
+            const elT1 = document.getElementById(`out-${sub.id}-t1`);
+            const elT2 = document.getElementById(`out-${sub.id}-t2`);
+            const elT3 = document.getElementById(`out-${sub.id}-t3`);
+            const elExam = document.getElementById(`out-${sub.id}-exam`);
+            const elFinal = document.getElementById(`out-${sub.id}-final`);
+            const elStatus = document.getElementById(`out-${sub.id}-status`);
+
+            if (elT1) elT1.textContent = formatGrade(stats.t1);
+            if (elT2) elT2.textContent = formatGrade(stats.t2);
+            if (elT3) elT3.textContent = formatGrade(stats.t3);
+            if (elExam) elExam.textContent = formatGrade(stats.examAvg);
+            if (elFinal) {
+                elFinal.textContent = formatGrade(stats.finalAvg);
+                elFinal.className = `text-xl font-extrabold ${status.textClass}`;
+            }
+            if (elStatus) {
+                elStatus.textContent = status.label;
+                elStatus.className = `inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${status.badgeClass}`;
+            }
+        }
+
+        /**
+         * Renderizar toda la lista de materias
+         */
+        function renderSubjects() {
+            const container = document.getElementById('subjects-container');
+            const maxScale = appState.config.scale;
+
+            if (appState.subjects.length === 0) {
+                container.innerHTML = `
+                    <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center">
+                        <div class="w-12 h-12 bg-slate-100 text-slate-400 rounded-2xl flex items-center justify-center mx-auto mb-3">
+                            <i data-lucide="book-x" class="w-6 h-6"></i>
+                        </div>
+                        <h3 class="text-base font-bold text-slate-700 mb-1">No hay materias registradas</h3>
+                        <p class="text-sm text-slate-500">Agrega tu primera materia arriba para empezar a calcular tus notas.</p>
+                    </div>
+                `;
+                lucide.createIcons();
+                updateDashboard();
+                return;
+            }
+
+            container.innerHTML = appState.subjects.map(sub => {
+                const stats = calculateSubjectStats(sub);
+                const status = getStatusInfo(stats.finalAvg);
+
+                const renderTermBlock = (termKey, label, badgeColor) => `
+                    <div class="bg-slate-50/80 rounded-xl p-3 border border-slate-200/70">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-bold ${badgeColor}">${label}</span>
+                            <span class="text-xs font-medium text-slate-500">
+                                Prom: <strong id="out-${sub.id}-${termKey}" class="text-slate-800">${formatGrade(stats[termKey])}</strong>
+                            </span>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="block text-[10px] font-semibold uppercase tracking-wide text-slate-400 mb-1">Tareas</label>
+                                <input 
+                                    type="number" 
+                                    step="0.01" 
+                                    min="0" 
+                                    max="${maxScale}"
+                                    placeholder="0"
+                                    value="${sub[termKey].tasks}"
+                                    data-id="${sub.id}"
+                                    data-term="${termKey}"
+                                    data-field="tasks"
+                                    class="grade-input w-full px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg text-sm font-semibold text-slate-800 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all text-center"
+                                >
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-semibold uppercase tracking-wide text-amber-600/80 mb-1">Examen</label>
+                                <input 
+                                    type="number" 
+                                    step="0.01" 
+                                    min="0" 
+                                    max="${maxScale}"
+                                    placeholder="0"
+                                    value="${sub[termKey].exam}"
+                                    data-id="${sub.id}"
+                                    data-term="${termKey}"
+                                    data-field="exam"
+                                    class="grade-input w-full px-2.5 py-1.5 bg-white border border-amber-200 rounded-lg text-sm font-semibold text-slate-800 focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none transition-all text-center"
+                                >
+                            </div>
+                        </div>
+                    </div>
+                `;
+
+                return `
+                    <article class="bg-white rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-md transition-shadow p-4 sm:p-5 fade-in">
+                        <!-- Cabecera de la materia -->
+                        <div class="flex flex-wrap items-center justify-between gap-3 mb-4 pb-3 border-b border-slate-100">
+                            <div class="flex items-center gap-3">
+                                <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold text-sm">
+                                    ${sub.name.charAt(0).toUpperCase()}
+                                </div>
+                                <div>
+                                    <h3 class="text-base font-bold text-slate-800 leading-tight">${escapeHtml(sub.name)}</h3>
+                                    <span id="out-${sub.id}-status" class="inline-flex items-center mt-0.5 px-2 py-0.5 rounded-full text-[11px] font-semibold ${status.badgeClass}">
+                                        ${status.label}
+                                    </span>
+                                </div>
+                            </div>
+
+                            <div class="flex items-center gap-4">
+                                <div class="text-right">
+                                    <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Prom. Exámenes</p>
+                                    <p id="out-${sub.id}-exam" class="text-sm font-bold text-amber-600">${formatGrade(stats.examAvg)}</p>
+                                </div>
+                                <div class="h-8 w-px bg-slate-200"></div>
+                                <div class="text-right">
+                                    <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Final Materia</p>
+                                    <p id="out-${sub.id}-final" class="text-xl font-extrabold ${status.textClass}">${formatGrade(stats.finalAvg)}</p>
+                                </div>
+                                <button 
+                                    type="button" 
+                                    data-delete-id="${sub.id}"
+                                    class="delete-subject-btn p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition-colors ml-1"
+                                    title="Eliminar materia"
+                                >
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Grid de los 3 Trimestres -->
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                            ${renderTermBlock('t1', 'Trimestre 1', 'text-indigo-600')}
+                            ${renderTermBlock('t2', 'Trimestre 2', 'text-blue-600')}
+                            ${renderTermBlock('t3', 'Trimestre 3', 'text-sky-600')}
+                        </div>
+                    </article>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+            updateDashboard();
+        }
+
+        /**
+         * Prevenir XSS en nombres de materias
+         */
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        /**
+         * EVENTOS PRINCIPALES
+         */
+        document.addEventListener('DOMContentLoaded', () => {
+            renderSubjects();
+
+            // Escuchar cambios en los inputs de notas
+            document.getElementById('subjects-container').addEventListener('input', (e) => {
+                if (!e.target.classList.contains('grade-input')) return;
+
+                const id = e.target.dataset.id;
+                const term = e.target.dataset.term;
+                const field = e.target.dataset.field;
+                let val = e.target.value;
+
+                // Validar máximo
+                if (val !== '' && parseFloat(val) > appState.config.scale) {
+                    val = appState.config.scale.toString();
+                    e.target.value = val;
+                }
+                if (val !== '' && parseFloat(val) < 0) {
+                    val = '0';
+                    e.target.value = val;
+                }
+
+                const subject = appState.subjects.find(s => s.id === id);
+                if (subject) {
+                    subject[term][field] = val;
+                    saveState();
+                    updateSubjectCardOutputs(id);
+                    updateDashboard();
+                }
+            });
+
+            // Eliminar materia
+            document.getElementById('subjects-container').addEventListener('click', (e) => {
+                const btn = e.target.closest('.delete-subject-btn');
+                if (!btn) return;
+                const id = btn.dataset.deleteId;
+                const sub = appState.subjects.find(s => s.id === id);
+                if (!sub) return;
+
+                openConfirmModal(
+                    'Eliminar materia',
+                    `¿Estás seguro de que deseas eliminar "${sub.name}" y todas sus notas?`,
+                    () => {
+                        appState.subjects = appState.subjects.filter(s => s.id !== id);
+                        saveState();
+                        renderSubjects();
+                        showToast(`Materia "${sub.name}" eliminada`, 'info');
+                    }
+                );
+            });
+
+            // Agregar nueva materia
+            document.getElementById('add-subject-form').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const input = document.getElementById('new-subject-name');
+                const name = input.value.trim();
+                if (!name) return;
+
+                appState.subjects.unshift({
+                    id: 'sub-' + Date.now(),
+                    name,
+                    t1: { tasks: '', exam: '' },
+                    t2: { tasks: '', exam: '' },
+                    t3: { tasks: '', exam: '' }
+                });
+
+                input.value = '';
+                saveState();
+                renderSubjects();
+                showToast(`"${name}" agregada correctamente`, 'success');
+            });
+
+            // Limpiar todas las notas
+            document.getElementById('btn-clear-grades').addEventListener('click', () => {
+                openConfirmModal(
+                    'Limpiar todas las notas',
+                    'Se borrarán las calificaciones de todas tus materias, pero se mantendrán los nombres de las asignaturas.',
+                    () => {
+                        appState.subjects.forEach(s => {
+                            s.t1 = { tasks: '', exam: '' };
+                            s.t2 = { tasks: '', exam: '' };
+                            s.t3 = { tasks: '', exam: '' };
+                        });
+                        saveState();
+                        renderSubjects();
+                        showToast('Todas las notas han sido limpiadas', 'success');
+                    }
+                );
+            });
+
+            // Modal Confirmación
+            document.getElementById('confirm-cancel').addEventListener('click', closeConfirmModal);
+            document.getElementById('confirm-ok').addEventListener('click', () => {
+                if (confirmCallback) confirmCallback();
+                closeConfirmModal();
+            });
+
+            // Modal de Configuración
+            const settingsModal = document.getElementById('settings-modal');
+            let tempScale = appState.config.scale;
+
+            const updateScaleButtons = () => {
+                document.querySelectorAll('.scale-btn').forEach(btn => {
+                    const s = parseInt(btn.dataset.scale);
+                    if (s === tempScale) {
+                        btn.className = 'scale-btn py-2.5 px-3 rounded-xl border-2 border-indigo-600 bg-indigo-50 text-indigo-700 text-sm font-bold transition-all';
+                    } else {
+                        btn.className = 'scale-btn py-2.5 px-3 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 text-sm font-semibold transition-all';
+                    }
+                });
+            };
+
+            const updateWeightSumBadge = () => {
+                const wT = parseInt(document.getElementById('setting-weight-tasks').value) || 0;
+                const wE = parseInt(document.getElementById('setting-weight-exam').value) || 0;
+                const sum = wT + wE;
+                const badge = document.getElementById('weight-sum-badge');
+                badge.textContent = `Total: ${sum}%`;
+                if (sum === 100) {
+                    badge.className = 'text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700';
+                } else {
+                    badge.className = 'text-xs font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700';
+                }
+            };
+
+            document.getElementById('btn-open-settings').addEventListener('click', () => {
+                tempScale = appState.config.scale;
+                updateScaleButtons();
+                document.getElementById('setting-weight-tasks').value = appState.config.weightTasks;
+                document.getElementById('setting-weight-exam').value = appState.config.weightExam;
+                document.getElementById('setting-min-pass').value = appState.config.minPass;
+                document.getElementById('setting-min-sup').value = appState.config.minSup;
+                updateWeightSumBadge();
+                settingsModal.classList.remove('hidden');
+                settingsModal.classList.add('flex');
+            });
+
+            document.getElementById('close-settings').addEventListener('click', () => {
+                settingsModal.classList.add('hidden');
+                settingsModal.classList.remove('flex');
+            });
+
+            document.querySelectorAll('.scale-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    tempScale = parseInt(btn.dataset.scale);
+                    updateScaleButtons();
+                    // Sugerir notas mínimas según la escala
+                    if (tempScale === 10) {
+                        document.getElementById('setting-min-pass').value = 7;
+                        document.getElementById('setting-min-sup').value = 5;
+                    } else if (tempScale === 20) {
+                        document.getElementById('setting-min-pass').value = 14;
+                        document.getElementById('setting-min-sup').value = 10;
+                    } else if (tempScale === 100) {
+                        document.getElementById('setting-min-pass').value = 70;
+                        document.getElementById('setting-min-sup').value = 50;
+                    }
+                });
+            });
+
+            document.getElementById('setting-weight-tasks').addEventListener('input', updateWeightSumBadge);
+            document.getElementById('setting-weight-exam').addEventListener('input', updateWeightSumBadge);
+
+            document.getElementById('preset-70-30').addEventListener('click', () => {
+                document.getElementById('setting-weight-tasks').value = 70;
+                document.getElementById('setting-weight-exam').value = 30;
+                updateWeightSumBadge();
+            });
+            document.getElementById('preset-50-50').addEventListener('click', () => {
+                document.getElementById('setting-weight-tasks').value = 50;
+                document.getElementById('setting-weight-exam').value = 50;
+                updateWeightSumBadge();
+            });
+
+            document.getElementById('save-settings').addEventListener('click', () => {
+                const wT = parseInt(document.getElementById('setting-weight-tasks').value) || 0;
+                const wE = parseInt(document.getElementById('setting-weight-exam').value) || 0;
+
+                if (wT + wE !== 100) {
+                    showToast('Los porcentajes de Tareas y Examen deben sumar 100%', 'warning');
+                    return;
+                }
+
+                appState.config.scale = tempScale;
+                appState.config.weightTasks = wT;
+                appState.config.weightExam = wE;
+                appState.config.minPass = parseFloat(document.getElementById('setting-min-pass').value) || 0;
+                appState.config.minSup = parseFloat(document.getElementById('setting-min-sup').value) || 0;
+
+                saveState();
+                renderSubjects();
+                settingsModal.classList.add('hidden');
+                settingsModal.classList.remove('flex');
+                showToast('Configuración guardada correctamente', 'success');
+            });
+        });
+    </script>
+</body>
+</html>
